@@ -2,6 +2,26 @@
 
 Prevent lockfiles, generated bundles, or bloated `CLAUDE.md` edits from quietly blowing up your team's AI context window on pull requests.
 
+## Run before each commit
+
+Add this to `.pre-commit-config.yaml`, replacing `<commit-sha>` with a
+commit that includes the hook. Choose budgets that fit your project.
+
+```yaml
+repos:
+  - repo: https://github.com/azidovex/context-xray
+    rev: <commit-sha>
+    hooks:
+      - id: context-xray-check
+        args: ["--max-tokens", "180000", "--max-rules-tokens", "4000", "--max-waste-pct", "10"]
+```
+
+Run `pre-commit install`, then try `pre-commit run context-xray-check --all-files`.
+The hook runs once from the repository root, even for a deletion-only commit.
+It scans the project as a whole, so staged filenames are not passed to the CLI.
+Set at least one limit in `args` to block commits that exceed it. Without limits,
+`check` only reports usage.
+
 ## GitHub Action
 
 `context-xray` ships with a composite GitHub Action (`action.yml`) that runs `diff` + `check` and posts (or updates) a single sticky PR comment.
