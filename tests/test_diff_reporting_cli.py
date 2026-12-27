@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 from rich.console import Console
 from typer.testing import CliRunner
 
@@ -37,6 +38,18 @@ from context_xray.reporting import (
 from context_xray.scanner import scan_directory
 
 runner = CliRunner()
+
+
+def test_pre_commit_hook_manifest() -> None:
+    manifest = Path(__file__).resolve().parents[1] / ".pre-commit-hooks.yaml"
+    hooks = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    assert isinstance(hooks, list)
+    hook = next(item for item in hooks if item["id"] == "context-xray-check")
+    assert hook["name"].strip()
+    assert hook["entry"] == "context-xray check"
+    assert hook["language"] == "python"
+    assert hook["pass_filenames"] is False
+    assert hook["always_run"] is True
 
 
 def _init_git_repo(repo: Path) -> None:

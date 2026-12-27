@@ -42,6 +42,8 @@ context-xray fix              # dry-run .claudeignore / .cursorignore with proje
 context-xray fix --apply      # write the ignore rules to disk
 ```
 
+Use the [pre-commit hook](docs/ci-and-action.md#run-before-each-commit) to enforce context budgets before committing.
+
 ## What It Catches
 
 | Area | What `context-xray` detects |
