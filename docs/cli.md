@@ -7,6 +7,34 @@ context-xray --version   # or -V
 context-xray --help
 ```
 
+## Project settings
+
+To share budget limits and ignore patterns, add `.context-xray.toml` to the directory you scan.
+
+```toml
+max_tokens = 60000
+max_rules_tokens = 2000
+max_waste_pct = 10.5
+ignore = ["generated/", "*.snap"]
+
+[windows]
+deepseek-64k = 64000
+```
+
+Run `context-xray check` to enforce these limits. Each explicit flag overrides just its
+own setting. For example, `context-xray check --max-waste-pct 0` keeps both token limits.
+Token counts must be positive integers and percentages must be between 0 and 100.
+
+Custom windows appear alongside the built-in windows. Highlight one with
+`context-xray scan --window deepseek-64k`. Window names must start with an ASCII
+letter or digit and can also contain dots, underscores and hyphens.
+The scanner applies `ignore` patterns after the standard ignore files.
+`--include-ignored` bypasses both.
+
+If the dedicated file is absent, the CLI reads `[tool.context_xray]` in the scan
+directory's `pyproject.toml`. Put the same settings there and use
+`[tool.context_xray.windows]` for the window table.
+
 ## `scan`
 
 Scan a directory and report token usage, category breakdown, LLM window gauges, health score, and top context hogs.
@@ -20,7 +48,7 @@ context-xray scan [PATH] [OPTIONS]
 | `-f, --format` | `table` | Output format: `table`, `json`, `markdown`, or `html`. |
 | `-o, --output` | stdout | Write the rendered report to a file path. |
 | `-n, --top` | `10` | Number of top context hogs to display (`1`–`100`). |
-| `-w, --window` | `200k` | Highlighted LLM window gauge: `128k`, `200k`, or `1m`. |
+| `-w, --window` | `200k` | Highlight `128k`, `200k`, `1m`, or a configured window. |
 | `--exact` | `false` | Use `tiktoken` (`cl100k_base`) when installed via `context-xray[exact]`. |
 | `--include-ignored` | `false` | Include files ignored by `.gitignore`, `.claudeignore`, `.cursorignore`, or `.aiignore`. |
 
@@ -109,4 +137,4 @@ context-xray diff GIT_REF [OPTIONS]
 | :--- | :--- |
 | `0` | Success (all checks passed). |
 | `1` | Budget violation (`check`) or token increase (`diff --fail-on-increase`). |
-| `2` | Invalid path (`scan`) or git ref error (`diff`). |
+| `2` | Invalid settings, invalid path (`scan`) or git ref error (`diff`). |

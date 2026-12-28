@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 
 from context_xray import __version__
+from context_xray.config import WINDOW_NAMES, ConfigError, ProjectConfig, load_config
 from context_xray.diff import GitDiffError, diff_against_ref
 from context_xray.fixer import FixTarget, build_ignore_recommendations
 from context_xray.reporting import (
@@ -37,10 +38,16 @@ ScanFormat = Literal["table", "json", "markdown", "html"]
 SimpleFormat = Literal["table", "json"]
 CheckFormat = Literal["table", "json", "markdown"]
 DiffFormat = Literal["table", "markdown", "json"]
-WindowChoice = Literal["128k", "200k", "1m"]
 
 _console = Console()
 _err_console = Console(stderr=True)
+
+
+def _project_config(path: Path) -> ProjectConfig:
+    try:
+        return load_config(path)
+    except ConfigError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
 
 def _version_callback(value: bool) -> None:
@@ -99,8 +106,8 @@ def scan(
         typer.Option("--include-ignored", help="Include files ignored by .gitignore / AI ignores."),
     ] = False,
     window: Annotated[
-        WindowChoice,
-        typer.Option("--window", "-w", help="Highlight LLM context window: 128k, 200k, or 1m."),
+        str,
+        typer.Option("--window", "-w", help="Highlight 128k, 200k, 1m, or a configured window."),
     ] = "200k",
     exact: Annotated[
         bool,
@@ -108,9 +115,13 @@ def scan(
     ] = False,
 ) -> None:
     """Scan a directory and show what is consuming your AI context window."""
+    config = _project_config(path)
+    if window not in config.windows and window not in WINDOW_NAMES:
+        raise typer.BadParameter("Unknown context window", param_hint="--window")
     try:
         report = scan_directory(
             path,
+            config=config,
             include_ignored=include_ignored,
             top_n=top,
             use_exact=exact,
@@ -149,7 +160,7 @@ def rules(
     ] = False,
 ) -> None:
     """Audit AI rule files (CLAUDE.md, AGENTS.md, .cursorrules, etc.) for bloat & duplicates."""
-    report = scan_directory(path, include_ignored=include_ignored)
+    report = scan_directory(path, include_ignored=include_ignored, config=_project_config(path))
     if format == "json":
         typer.echo(render_json_report(report.rule_files))
     else:
@@ -169,7 +180,7 @@ def mcp(
     ] = False,
 ) -> None:
     """Audit MCP server configurations and estimate tool-schema token overhead."""
-    report = scan_directory(path, include_ignored=include_ignored)
+    report = scan_directory(path, include_ignored=include_ignored, config=_project_config(path))
     if format == "json":
         typer.echo(render_json_report(report.mcp_servers))
     else:
@@ -193,7 +204,7 @@ def fix(
     ] = False,
 ) -> None:
     """Generate optimized .claudeignore / .cursorignore files with exact token savings."""
-    report = scan_directory(path, include_ignored=include_ignored)
+    report = scan_directory(path, include_ignored=include_ignored, config=_project_config(path))
     recommendations = build_ignore_recommendations(report, target=target, apply=apply)
     render_fix_report(recommendations, console=_console)
 
@@ -223,7 +234,14 @@ def check(
     ] = False,
 ) -> None:
     """Enforce context-window budgets in CI (exits non-zero on violation)."""
-    report = scan_directory(path, include_ignored=include_ignored)
+    config = _project_config(path)
+    report = scan_directory(path, include_ignored=include_ignored, config=config)
+    if max_tokens is None:
+        max_tokens = config.max_tokens
+    if max_rules_tokens is None:
+        max_rules_tokens = config.max_rules_tokens
+    if max_waste_pct is None:
+        max_waste_pct = config.max_waste_pct
 
     violations: list[str] = []
     if max_tokens is not None and report.total_tokens > max_tokens:
@@ -283,7 +301,7 @@ def diff(
     """Compare context-window token usage against a git ref."""
     try:
         diff_report = diff_against_ref(path, git_ref, include_ignored=include_ignored)
-    except GitDiffError as exc:
+    except (GitDiffError, ConfigError) as exc:
         _err_console.print(f"[bold red]Error:[/bold red] {exc}")
         raise typer.Exit(code=2) from exc
 

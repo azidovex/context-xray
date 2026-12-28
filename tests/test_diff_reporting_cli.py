@@ -452,6 +452,70 @@ def test_cli_check_pass_and_fail_budgets(tmp_path: Path) -> None:
     assert res_fail_waste.exit_code == 1
 
 
+def test_project_budgets_and_cli_overrides(tmp_path: Path) -> None:
+    (tmp_path / "CLAUDE.md").write_text("Rule line " * 40, encoding="utf-8")
+    (tmp_path / "yarn.lock").write_text("version = 1\n" * 50, encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.context_xray]\nmax_tokens = 5\nmax_rules_tokens = 1\nmax_waste_pct = 0\n",
+        encoding="utf-8",
+    )
+    args = ["check", str(tmp_path), "--format", "json"]
+    failed = runner.invoke(app, args)
+    assert failed.exit_code == 1
+    assert all(
+        flag in failed.stderr for flag in ("--max-tokens", "--max-rules-tokens", "--max-waste-pct")
+    )
+
+    overrides = ["--max-tokens", "5000", "--max-rules-tokens", "5000"]
+    partial = runner.invoke(app, [*args, *overrides])
+    assert partial.exit_code == 1
+    assert "--max-waste-pct" in partial.stderr and "--max-tokens" not in partial.stderr
+    assert runner.invoke(app, [*args, *overrides, "--max-waste-pct", "100"]).exit_code == 0
+
+    # The dedicated file replaces project settings. An explicit zero still wins.
+    (tmp_path / ".context-xray.toml").write_text("max_waste_pct = 100\n", encoding="utf-8")
+    assert runner.invoke(app, args).exit_code == 0
+    assert runner.invoke(app, [*args, "--max-waste-pct", "0"]).exit_code == 1
+
+
+def test_custom_window_and_ignore_patterns(tmp_path: Path) -> None:
+    (tmp_path / ".context-xray.toml").write_text(
+        'ignore = ["generated.py"]\n[windows]\ndeepseek-64k = 64000\n', encoding="utf-8"
+    )
+    (tmp_path / "generated.py").write_text("x = 1\n", encoding="utf-8")
+    report = scan_directory(tmp_path)
+    assert "generated.py" not in {entry.path for entry in report.files}
+    windows = {b.model_name: b.window_tokens for b in report.budgets}
+    assert windows["deepseek-64k"] == 64000
+    assert windows["Claude (200k)"] == 200000
+
+    args = ["scan", str(tmp_path), "--window"]
+    table = runner.invoke(app, [*args, "deepseek-64k"])
+    assert table.exit_code == 0
+    assert "▶ deepseek-64k" in table.stdout
+    assert runner.invoke(app, [*args, "unknown"]).exit_code == 2
+    full = runner.invoke(app, [*args, "128k", "--include-ignored", "-f", "json"])
+    assert "generated.py" in {entry["path"] for entry in json.loads(full.stdout)["files"]}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "max_tokens = [",
+        "max_tokens = false",
+        "max_waste_pct = 101",
+        "windows.small = 0",
+        'max_tokens = "sensitive-value"',
+    ],
+)
+def test_bad_project_config_exits_without_printing_values(tmp_path: Path, content: str) -> None:
+    (tmp_path / ".context-xray.toml").write_text(content, encoding="utf-8")
+    result = runner.invoke(app, ["check", str(tmp_path)])
+    assert result.exit_code == 2
+    assert ".context-xray.toml" in result.stderr
+    assert "sensitive-value" not in result.stderr
+
+
 def test_cli_diff_formats_and_fail_on_increase(tmp_path: Path) -> None:
     """diff CLI renders table/markdown/json, supports --fail-on-increase, handles bad refs."""
     _init_git_repo(tmp_path)

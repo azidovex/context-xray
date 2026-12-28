@@ -12,6 +12,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from context_xray.config import WINDOW_NAMES
 from context_xray.models import (
     DiffReport,
     FileCategory,
@@ -30,12 +31,6 @@ _CATEGORY_STYLES: dict[str, tuple[str, str, str]] = {
     "mcp": ("MCP Overhead", "bright_magenta", "#f472b6"),
     "waste": ("Waste/Lockfiles", "red", "#f87171"),
     "other": ("Other/Data", "white", "#94a3b8"),
-}
-
-_WINDOW_KEY_MAP: dict[str, str] = {
-    "128k": "GPT (128k)",
-    "200k": "Claude (200k)",
-    "1m": "Gemini (1M)",
 }
 
 
@@ -136,7 +131,7 @@ def render_rich_report(
     Args:
         report: Completed ``ScanReport``.
         console: Optional Rich ``Console`` instance.
-        window: Preferred context window to highlight (``128k``, ``200k``, ``1m``).
+        window: Built-in or custom context window to highlight.
     """
     out = console or Console()
     project_name = Path(report.root_path).name or report.root_path
@@ -172,7 +167,7 @@ def render_rich_report(
     out.print(legend)
 
     # Context Window Gauges
-    preferred_model = _WINDOW_KEY_MAP.get(window.lower(), "Claude (200k)")
+    preferred_model = WINDOW_NAMES.get(window, window)
     gauge_table = Table(title="Context Window Utilization", box=None, pad_edge=False)
     gauge_table.add_column("Model Window", style="bold")
     gauge_table.add_column("Gauge")

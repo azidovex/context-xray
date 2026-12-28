@@ -9,6 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from context_xray.config import MODEL_WINDOWS, ProjectConfig, load_config
 from context_xray.models import (
     ContextBudget,
     DuplicateRuleLine,
@@ -203,12 +204,6 @@ _BLOATED_RULE_THRESHOLD = 2000
 _LARGE_DATA_TOKEN_THRESHOLD = 5000
 _LARGE_DATA_BYTE_THRESHOLD = 25_000
 
-MODEL_WINDOWS: tuple[tuple[str, str, int], ...] = (
-    ("200k", "Claude (200k)", 200_000),
-    ("128k", "GPT (128k)", 128_000),
-    ("1m", "Gemini (1M)", 1_000_000),
-)
-
 
 class _IgnoreMatcher:
     """Lightweight gitignore-style pattern matcher for root ignore files."""
@@ -232,7 +227,7 @@ class _IgnoreMatcher:
                 self._rules.append((negated, dir_only, line))
 
     @classmethod
-    def from_root(cls, root: Path) -> _IgnoreMatcher:
+    def from_root(cls, root: Path, config: ProjectConfig) -> _IgnoreMatcher:
         """Load ignore patterns from standard ignore files in ``root``."""
         patterns: list[str] = []
         for filename in IGNORE_FILENAMES:
@@ -243,7 +238,7 @@ class _IgnoreMatcher:
                 except OSError:
                     continue
                 patterns.extend(content.splitlines())
-        return cls(patterns)
+        return cls(patterns + config.ignore)
 
     def is_ignored(self, rel_posix: str, *, is_dir: bool = False) -> bool:
         """Return True if ``rel_posix`` matches the loaded ignore rules."""
@@ -530,10 +525,12 @@ def _compute_health_score(
     return score, grade
 
 
-def _compute_budgets(total_tokens: int) -> list[ContextBudget]:
+def _compute_budgets(total_tokens: int, config: ProjectConfig) -> list[ContextBudget]:
     """Compute context window utilization across major LLM context sizes."""
     budgets: list[ContextBudget] = []
-    for _key, model_name, window_tokens in MODEL_WINDOWS:
+    windows = {name: size for _, name, size in MODEL_WINDOWS}
+    windows.update(config.windows)
+    for model_name, window_tokens in windows.items():
         usage_pct = round((total_tokens / window_tokens) * 100.0, 2)
         remaining = max(0, window_tokens - total_tokens)
         overflow = max(0, total_tokens - window_tokens)
@@ -556,6 +553,7 @@ def scan_directory(
     include_ignored: bool = False,
     top_n: int = 10,
     use_exact: bool = False,
+    config: ProjectConfig | None = None,
 ) -> ScanReport:
     """Scan a directory and produce a complete ``ScanReport``.
 
@@ -565,6 +563,7 @@ def scan_directory(
             default skip directories (except ``.git``).
         top_n: Number of top token-consuming files to populate in ``top_hogs``.
         use_exact: When True, use ``tiktoken`` if installed.
+        config: Project settings, loaded from the scan root when omitted.
 
     Returns:
         Populated ``ScanReport`` instance.
@@ -574,7 +573,13 @@ def scan_directory(
         msg = f"Scan target is not a valid directory: {resolved_root}"
         raise FileNotFoundError(msg)
 
-    matcher = _IgnoreMatcher.from_root(resolved_root) if not include_ignored else _IgnoreMatcher([])
+    if config is None:
+        config = load_config(resolved_root)
+    matcher = (
+        _IgnoreMatcher.from_root(resolved_root, config)
+        if not include_ignored
+        else _IgnoreMatcher([])
+    )
     backend = get_tokenizer_backend(prefer_exact=use_exact)
 
     files: list[FileEntry] = []
@@ -722,7 +727,7 @@ def scan_directory(
         mcp_overhead_tokens=mcp_overhead_tokens,
     )
 
-    budgets = _compute_budgets(total_tokens)
+    budgets = _compute_budgets(total_tokens, config)
     top_hogs = files[: max(0, top_n)]
 
     return ScanReport(
