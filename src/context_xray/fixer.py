@@ -1,4 +1,4 @@
-"""Safe ignore-file optimizer for .claudeignore and .cursorignore."""
+"""Safe ignore-file optimizer for AI coding tools."""
 
 from __future__ import annotations
 
@@ -7,12 +7,15 @@ from typing import Literal
 
 from context_xray.models import IgnoreRecommendation, ScanReport
 
-FixTarget = Literal["claude", "cursor", "both"]
+FixTarget = Literal["claude", "cursor", "aider", "windsurf", "both", "all"]
 
 _TARGET_FILES: dict[str, tuple[str, ...]] = {
     "claude": (".claudeignore",),
     "cursor": (".cursorignore",),
+    "aider": (".aiderignore",),
+    "windsurf": (".windsurfignore",),
     "both": (".claudeignore", ".cursorignore"),
+    "all": (".claudeignore", ".cursorignore", ".aiderignore", ".windsurfignore"),
 }
 
 _HEADER_MARKER = "# Added by context-xray"
@@ -65,7 +68,7 @@ def build_ignore_recommendations(
 
     Args:
         report: Completed ``ScanReport`` for the repository.
-        target: Which ignore file(s) to target: ``claude``, ``cursor``, or ``both``.
+        target: A single tool, ``both`` (Claude and Cursor), or ``all`` supported tools.
         apply: When True, safely append new patterns to disk without clobbering
             existing user entries. Defaults to False (dry-run).
 

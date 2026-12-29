@@ -57,7 +57,7 @@ def _build_sample_repo(root: Path) -> None:
 
 
 def test_scan_respects_all_ignore_files_and_default_skips(tmp_path: Path) -> None:
-    """Scanner respects .gitignore, .claudeignore, .cursorignore, .aiignore, and symlinks."""
+    """Scanner combines repository and tool ignore files and skips symlinks."""
     (tmp_path / ".gitignore").write_text(
         "# comment line\nignored_git.py\nbuild_out/\n*.log\n!keep.log\n",
         encoding="utf-8",
@@ -65,11 +65,15 @@ def test_scan_respects_all_ignore_files_and_default_skips(tmp_path: Path) -> Non
     (tmp_path / ".claudeignore").write_text("ignored_claude.py\n", encoding="utf-8")
     (tmp_path / ".cursorignore").write_text("ignored_cursor.py\n", encoding="utf-8")
     (tmp_path / ".aiignore").write_text("nested/ignored_ai.py\n", encoding="utf-8")
+    (tmp_path / ".aiderignore").write_text("ignored_aider.py\n", encoding="utf-8")
+    (tmp_path / ".windsurfignore").write_text("ignored_windsurf.py\n", encoding="utf-8")
 
     (tmp_path / "kept.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "ignored_git.py").write_text("x = 2\n", encoding="utf-8")
     (tmp_path / "ignored_claude.py").write_text("x = 3\n", encoding="utf-8")
     (tmp_path / "ignored_cursor.py").write_text("x = 4\n", encoding="utf-8")
+    (tmp_path / "ignored_aider.py").write_text("x = 5\n", encoding="utf-8")
+    (tmp_path / "ignored_windsurf.py").write_text("x = 6\n", encoding="utf-8")
     (tmp_path / "nested").mkdir()
     (tmp_path / "nested" / "ignored_ai.py").write_text("x = 5\n", encoding="utf-8")
     (tmp_path / "build_out").mkdir()
@@ -92,6 +96,8 @@ def test_scan_respects_all_ignore_files_and_default_skips(tmp_path: Path) -> Non
     assert "ignored_git.py" not in scanned_paths
     assert "ignored_claude.py" not in scanned_paths
     assert "ignored_cursor.py" not in scanned_paths
+    assert "ignored_aider.py" not in scanned_paths
+    assert "ignored_windsurf.py" not in scanned_paths
     assert "nested/ignored_ai.py" not in scanned_paths
     assert "build_out/artifact.js" not in scanned_paths
     assert "drop.log" not in scanned_paths

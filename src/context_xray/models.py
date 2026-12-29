@@ -161,7 +161,7 @@ class ScanReport(BaseModel):
 class IgnoreRecommendation(BaseModel):
     """Recommended ignore-file update with projected token savings."""
 
-    target_file: str = Field(description="Target ignore filename (.claudeignore or .cursorignore).")
+    target_file: str = Field(description="Target tool's ignore filename.")
     patterns_to_add: list[str] = Field(description="New ignore patterns to append.")
     existing_patterns: list[str] = Field(description="Patterns already present in target_file.")
     tokens_before: int = Field(ge=0, description="Total tokens before applying recommendations.")

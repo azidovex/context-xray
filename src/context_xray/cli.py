@@ -181,7 +181,7 @@ def fix(
     path: Annotated[Path, typer.Argument(help="Directory to optimize.")] = Path("."),
     target: Annotated[
         FixTarget,
-        typer.Option("--target", "-t", help="Ignore file target: claude, cursor, or both."),
+        typer.Option("--target", "-t", help="One tool, both (Claude and Cursor), or all tools."),
     ] = "both",
     apply: Annotated[
         bool,
@@ -192,7 +192,7 @@ def fix(
         typer.Option("--include-ignored", help="Include already-ignored files in scan."),
     ] = False,
 ) -> None:
-    """Generate optimized .claudeignore / .cursorignore files with exact token savings."""
+    """Generate optimized tool ignore files with exact token savings."""
     report = scan_directory(path, include_ignored=include_ignored)
     recommendations = build_ignore_recommendations(report, target=target, apply=apply)
     render_fix_report(recommendations, console=_console)
