@@ -22,7 +22,7 @@ context-xray scan [PATH] [OPTIONS]
 | `-n, --top` | `10` | Number of top context hogs to display (`1`–`100`). |
 | `-w, --window` | `200k` | Highlighted LLM window gauge: `128k`, `200k`, or `1m`. |
 | `--exact` | `false` | Use `tiktoken` (`cl100k_base`) when installed via `context-xray[exact]`. |
-| `--include-ignored` | `false` | Include files ignored by `.gitignore`, `.claudeignore`, `.cursorignore`, or `.aiignore`. |
+| `--include-ignored` | `false` | Include files ignored by `.gitignore`, `.claudeignore`, `.cursorignore`, `.aiderignore`, `.windsurfignore`, or `.aiignore`. |
 
 ```bash
 # Export a standalone HTML report
@@ -60,7 +60,7 @@ context-xray mcp [PATH] [OPTIONS]
 
 ## `fix`
 
-Generate optimized `.claudeignore` and/or `.cursorignore` patterns with exact projected token savings. Runs in **dry-run mode by default**.
+Generate ignore patterns with projected token savings. Runs in **dry-run mode by default**. Use `context-xray fix --target all` to preview changes to all four tool files.
 
 ```bash
 context-xray fix [PATH] [OPTIONS]
@@ -68,7 +68,7 @@ context-xray fix [PATH] [OPTIONS]
 
 | Option | Default | Description |
 | :--- | :--- | :--- |
-| `-t, --target` | `both` | Target ignore file(s): `claude`, `cursor`, or `both`. |
+| `-t, --target` | `both` | `claude`, `cursor`, `aider`, `windsurf`, `both` (Claude and Cursor), or `all` (all four tools). |
 | `--apply` | `false` | Write recommended patterns to disk instead of dry-run preview. |
 | `--include-ignored` | `false` | Include already-ignored files in the scan. |
 

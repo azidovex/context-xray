@@ -52,6 +52,8 @@ IGNORE_FILENAMES: tuple[str, ...] = (
     ".gitignore",
     ".cursorignore",
     ".claudeignore",
+    ".aiderignore",
+    ".windsurfignore",
     ".aiignore",
 )
 

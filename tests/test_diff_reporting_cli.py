@@ -404,6 +404,39 @@ def test_cli_rules_mcp_and_fix(tmp_path: Path) -> None:
     assert "already up to date" in res_fix_again.stdout
 
 
+@pytest.mark.parametrize(
+    ("target", "names"),
+    [
+        ("aider", [".aiderignore"]),
+        ("windsurf", [".windsurfignore"]),
+        ("all", [".claudeignore", ".cursorignore", ".aiderignore", ".windsurfignore"]),
+    ],
+)
+def test_fix_tool_targets(tmp_path: Path, target: str, names: list[str]) -> None:
+    (tmp_path / "yarn.lock").write_text("# yarn lockfile\n" * 40, encoding="utf-8")
+    existing = "# Keep my rules\nlocal/"
+    first = tmp_path / names[0]
+    first.write_text(existing, encoding="utf-8")
+    args = ["fix", str(tmp_path), "--target", target]
+
+    preview = runner.invoke(app, args)
+    assert preview.exit_code == 0
+    assert all(name in preview.stdout for name in names)
+    assert list(tmp_path.glob(".*ignore")) == [first]
+    assert first.read_text(encoding="utf-8") == existing
+
+    assert runner.invoke(app, [*args, "--apply"]).exit_code == 0
+    written = {p.name: p.read_text(encoding="utf-8") for p in tmp_path.glob(".*ignore")}
+    assert set(written) == set(names)
+    assert written[names[0]].startswith(existing + "\n")
+    assert all(text.splitlines().count("yarn.lock") == 1 for text in written.values())
+    assert "yarn.lock" not in {entry.path for entry in scan_directory(tmp_path).files}
+
+    assert runner.invoke(app, [*args, "--include-ignored", "--apply"]).exit_code == 0
+    for name, text in written.items():
+        assert (tmp_path / name).read_text(encoding="utf-8") == text
+
+
 def test_cli_check_pass_and_fail_budgets(tmp_path: Path) -> None:
     """check exits 0 when within budgets and exits 1 on each threshold violation."""
     (tmp_path / "CLAUDE.md").write_text("Rule line " * 40, encoding="utf-8")

@@ -92,7 +92,7 @@ Global option: `context-xray --version` / `-V`
 | `context-xray scan [PATH]` | Full context-window breakdown, model gauges, health score, and top hogs. | `-f, --format [table\|json\|markdown\|html]`, `-o, --output FILE`, `-n, --top INT` (1–100, default `10`), `-w, --window [128k\|200k\|1m]` (default `200k`), `--exact`, `--include-ignored` |
 | `context-xray rules [PATH]` | Audit AI instruction files for bloat (>2,000 tokens) and cross-file duplicate lines. | `-f, --format [table\|json]`, `--include-ignored` |
 | `context-xray mcp [PATH]` | Audit MCP configs and estimate tool-schema token overhead (secrets redacted). | `-f, --format [table\|json]`, `--include-ignored` |
-| `context-xray fix [PATH]` | Generate `.claudeignore` / `.cursorignore` patterns with projected token savings. | `-t, --target [claude\|cursor\|both]` (default `both`), `--apply` (default is dry-run), `--include-ignored` |
+| `context-xray fix [PATH]` | Generate ignore patterns with projected token savings. | `-t, --target [claude\|cursor\|aider\|windsurf\|both\|all]` (default `both`: Claude and Cursor), `--apply` (default is dry-run), `--include-ignored` |
 | `context-xray check [PATH]` | Enforce token and waste budgets in CI (exits `1` on violation). | `--max-tokens INT`, `--max-rules-tokens INT`, `--max-waste-pct FLOAT`, `-f, --format [table\|json\|markdown]`, `--include-ignored` |
 | `context-xray diff GIT_REF` | Compare context token usage against a git branch, tag, or commit SHA. | `-p, --path PATH`, `-f, --format [table\|markdown\|json]`, `--fail-on-increase`, `--include-ignored` |
 
